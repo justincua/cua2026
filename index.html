@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>JustinCuaFX Firebase Dashboard</title>
+  <style>
+    :root {
+      --bg: #08111f;
+      --bg2: #0e1a2f;
+      --panel: rgba(17, 27, 46, 0.92);
+      --line: rgba(255,255,255,.08);
+      --text: #eaf2ff;
+      --muted: #8ea5c7;
+      --good: #17c964;
+      --bad: #f31260;
+      --warn: #f5a524;
+      --blue: #4f8cff;
+      --card-shadow: 0 10px 34px rgba(0,0,0,.28);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background:
+        radial-gradient(circle at top right, rgba(79,140,255,.18), transparent 32%),
+        radial-gradient(circle at top left, rgba(23,201,100,.12), transparent 28%),
+        linear-gradient(180deg, #09111d, #0d1729 48%, #08111f);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+    body {
+      padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom) 12px;
+    }
+    .wrap {
+      width: min(1280px, 100%);
+      margin: 0 auto;
+      padding: 14px 0 40px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(16px);
+      background: rgba(8,17,31,.78);
+      border: 1px solid var(--line);
+      box-shadow: var(--card-shadow);
+      border-radius: 20px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .title-row,
+    .search-row,
+    .actions-row,
+    .stats-grid,
+    .bot-grid,
+    .detail-grid,
+    .mini-grid,
+    .calendar-grid,
+    .toolbar-grid,
+    .list-grid,
+    .recent-grid { display: grid; gap: 12px; }
+    .title-row { grid-template-columns: 1.3fr .7fr; align-items: center; }
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(20px, 3vw, 34px);
+      line-height: 1.05;
+      letter-spacing: -.03em;
+    }
+    .brand p, .tiny { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      font-size: 13px;
+      justify-self: end;
+      white-space: nowrap;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 14px currentColor; }
+    .dot.live { background: var(--good); }
+    .dot.dead { background: var(--bad); }
+    .search-row { grid-template-columns: 1fr 150px 150px; margin-top: 12px; }
+    .actions-row { grid-template-columns: repeat(5, minmax(0,1fr)); margin-top: 12px; }
+    .stats-grid { grid-template-columns: repeat(4, minmax(0,1fr)); margin: 14px 0; }
+    .bot-grid { grid-template-columns: 360px minmax(0,1fr); align-items: start; }
+    .detail-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .mini-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+    .calendar-grid { grid-template-columns: repeat(7, minmax(0,1fr)); }
+    .toolbar-grid { grid-template-columns: repeat(6, minmax(0,1fr)); }
+    .list-grid { grid-template-columns: 1fr; }
+    .recent-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .panel, .card, .bot-card, .day-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--card-shadow);
+    }
+    .panel { padding: 14px; }
+    .card { padding: 16px; }
+    .bot-card { padding: 14px; cursor: pointer; transition: transform .18s ease, border-color .18s ease, background .18s ease; }
+    .bot-card:hover { transform: translateY(-2px); border-color: rgba(79,140,255,.45); }
+    .bot-card.active { border-color: rgba(79,140,255,.85); background: rgba(27,43,71,.96); }
+    .section-title { margin: 0 0 10px; font-size: 15px; letter-spacing: .02em; }
+    .kpi-label { color: var(--muted); font-size: 12px; }
+    .kpi-value { font-size: clamp(20px, 3vw, 30px); font-weight: 800; margin-top: 6px; letter-spacing: -.03em; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+    .warn { color: var(--warn); }
+    .muted { color: var(--muted); }
+    input, select, textarea, button {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      padding: 12px 14px;
+      font-size: 14px;
+      outline: none;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform .15s ease, opacity .15s ease, border-color .15s ease;
+    }
+    button:hover { transform: translateY(-1px); }
+    button.primary { background: linear-gradient(135deg, #2f7cff, #1a57ff); }
+    button.goodbtn { background: linear-gradient(135deg, #11b85a, #119c50); }
+    button.warnbtn { background: linear-gradient(135deg, #f5a524, #d88a00); }
+    button.danger { background: linear-gradient(135deg, #f31260, #cb1453); }
+    button.ghost { background: rgba(255,255,255,.04); }
+    .row-between {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .bot-title { font-size: 16px; font-weight: 800; margin-bottom: 6px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px;
+      border-radius: 999px; border: 1px solid var(--line); font-size: 12px;
+      background: rgba(255,255,255,.03);
+    }
+    .meta-line { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .hr { height: 1px; background: var(--line); margin: 14px 0; }
+    .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+    .info-item { padding: 12px; border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.05); }
+    .info-item .label { color: var(--muted); font-size: 12px; }
+    .info-item .value { margin-top: 6px; font-size: 16px; font-weight: 700; word-break: break-word; }
+    .calendar-head {
+      text-align: center; font-size: 12px; color: var(--muted); padding: 10px 0;
+      border-radius: 14px; background: rgba(255,255,255,.03); border: 1px solid var(--line);
+    }
+    .day-card {
+      min-height: 102px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
+      background: rgba(255,255,255,.03);
+    }
+    .day-card.muted-day { opacity: .34; }
+    .day-card.live-day { border-color: rgba(79,140,255,.45); }
+    .day-card.weekend { background: rgba(255,255,255,.02); }
+    .day-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+    .day-profit { font-size: 15px; font-weight: 800; }
+    .small { font-size: 12px; color: var(--muted); }
+    .empty {
+      padding: 26px; text-align: center; color: var(--muted);
+      border: 1px dashed rgba(255,255,255,.12); border-radius: 16px;
+    }
+    .hide { display: none !important; }
+    .footer-note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+    @media (max-width: 1100px) {
+      .bot-grid, .title-row, .recent-grid { grid-template-columns: 1fr; }
+      .status-chip { justify-self: start; }
+      .detail-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+    @media (max-width: 760px) {
+      .search-row, .actions-row, .stats-grid, .detail-grid, .mini-grid, .toolbar-grid, .recent-grid { grid-template-columns: 1fr 1fr; }
+      .calendar-grid { gap: 8px; }
+      .day-card { min-height: 90px; padding: 8px; }
+      .info-grid { grid-template-columns: 1fr; }
+      .wrap { padding-top: 8px; }
+      .topbar { border-radius: 18px; }
+    }
+    @media (max-width: 520px) {
+      .search-row, .actions-row, .stats-grid, .detail-grid, .mini-grid, .toolbar-grid, .recent-grid { grid-template-columns: 1fr; }
+      .calendar-grid { grid-template-columns: repeat(7, minmax(36px,1fr)); }
+      .day-card { min-height: 82px; }
+      .day-profit { font-size: 13px; }
+      .kpi-value { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="title-row">
+        <div class="brand">
+          <h1>JustinCuaFX Firebase Dashboard</h1>
+          <p>Dashboard realtime đọc trực tiếp từ Firebase. Tất cả bot, ngày, lịch, chỉnh sửa admin và lệnh remote đều đồng bộ cùng một nguồn.</p>
+        </div>
+        <div class="status-chip"><span id="globalDot" class="dot"></span><span id="globalStatus">Đang kết nối Firebase...</span></div>
+      </div>
+
+      <div class="search-row">
+        <input id="searchInput" placeholder="Tìm bằng ID tài khoản / tên bot / symbol" />
+        <select id="sortSelect">
+          <option value="updated">Mới cập nhật</option>
+          <option value="profit">Lãi thực</option>
+          <option value="day">Lãi hôm nay</option>
+        </select>
+        <select id="filterSelect">
+          <option value="all">Tất cả bot</option>
+          <option value="live">Đang online</option>
+          <option value="paused">Đang paused</option>
+        </select>
+      </div>
+
+      <div class="actions-row">
+        <button class="primary" id="btnRefresh">Làm mới chọn bot</button>
+        <button class="ghost" id="btnToday">Về tháng hiện tại</button>
+        <button class="ghost" id="btnPrevMonth">Tháng trước</button>
+        <button class="ghost" id="btnNextMonth">Tháng sau</button>
+        <button class="warnbtn" id="btnAdminToggle">Mở khóa admin</button>
+      </div>
+    </div>
+
+    <div class="stats-grid" id="topStats"></div>
+
+    <div class="bot-grid">
+      <div class="panel">
+        <div class="row-between">
+          <h3 class="section-title">Danh sách bot</h3>
+          <div class="pill"><span id="botCount">0</span> bot</div>
+        </div>
+        <div id="botList" class="list-grid"></div>
+      </div>
+
+      <div class="list-grid" style="gap:14px;">
+        <div class="panel" id="detailPanel">
+          <div id="detailEmpty" class="empty">Chọn một bot để xem đầy đủ thông tin realtime, lịch theo ngày, hành động gần nhất và điều khiển từ xa.</div>
+          <div id="detailContent" class="hide">
+            <div class="row-between">
+              <div>
+                <div class="bot-title" id="detailBotTitle">-</div>
+                <div class="meta-line" id="detailBotMeta">-</div>
+              </div>
+              <div class="pill"><span id="detailStateDot" class="dot"></span><span id="detailStateText">-</span></div>
+            </div>
+
+            <div class="hr"></div>
+
+            <div class="detail-grid" id="detailKpis"></div>
+
+            <div class="hr"></div>
+
+            <div class="mini-grid" id="detailMini"></div>
+
+            <div class="hr"></div>
+
+            <div class="recent-grid">
+              <div class="card">
+                <h3 class="section-title">Thông tin chi tiết</h3>
+                <div class="info-grid" id="detailInfoGrid"></div>
+              </div>
+              <div class="card">
+                <h3 class="section-title">Điều khiển bot</h3>
+                <div class="toolbar-grid">
+                  <button class="primary" data-cmd="close_all">Đóng hết</button>
+                  <button class="ghost" data-cmd="close_buy">Đóng buy</button>
+                  <button class="ghost" data-cmd="close_sell">Đóng sell</button>
+                  <button class="danger" data-cmd="close_loss">Đóng lệnh lỗ</button>
+                  <button class="goodbtn" data-cmd="time_on">Bật trade theo giờ</button>
+                  <button class="warnbtn" data-cmd="time_off">Tắt trade theo giờ</button>
+                </div>
+                <div class="footer-note">Lệnh được ghi vào Firebase, bridge Railway sẽ trả lệnh về EA qua `/ea/next` rồi đánh dấu ack qua `/ea/ack`.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="row-between">
+            <h3 class="section-title">Lịch hiệu suất theo ngày</h3>
+            <div class="pill"><span id="monthLabel">-</span></div>
+          </div>
+          <div class="calendar-grid" id="calendarHead"></div>
+          <div class="calendar-grid" id="calendarBody"></div>
+        </div>
+
+        <div class="panel hide" id="adminPanel">
+          <div class="row-between">
+            <h3 class="section-title">Admin chỉnh sửa / ẩn bot / ghi đè hiển thị</h3>
+            <div class="pill">PIN admin</div>
+          </div>
+          <div class="search-row">
+            <input id="adminPin" type="password" placeholder="Nhập PIN admin" />
+            <button class="goodbtn" id="btnUnlock">Mở khóa</button>
+            <button class="ghost" id="btnLock">Khóa lại</button>
+          </div>
+          <div id="adminContent" class="hide" style="margin-top:12px;">
+            <div class="detail-grid">
+              <input id="editAlias" placeholder="Alias hiển thị (tuỳ chọn)" />
+              <input id="editNote" placeholder="Ghi chú admin (tuỳ chọn)" />
+              <input id="editStartBalance" type="number" step="0.01" placeholder="Override vốn đầu ngày" />
+            </div>
+            <div class="detail-grid" style="margin-top:12px;">
+              <input id="editRealProfit" type="number" step="0.01" placeholder="Override lãi thực" />
+              <input id="editRealPct" type="number" step="0.01" placeholder="Override % lãi thực" />
+              <input id="editDayTotal" type="number" step="0.01" placeholder="Override tổng ngày" />
+            </div>
+            <div style="margin-top:12px;">
+              <textarea id="editAction" placeholder="Override trạng thái / action để hiển thị ngoài dashboard"></textarea>
+            </div>
+            <div class="actions-row" style="margin-top:12px;">
+              <button class="primary" id="btnSaveOverride">Lưu override</button>
+              <button class="ghost" id="btnClearOverride">Xóa override</button>
+              <button class="warnbtn" id="btnHideBot">Ẩn bot</button>
+              <button class="danger" id="btnDeleteBot">Xóa bot khỏi Firebase</button>
+              <button class="ghost" id="btnExportJson">Xuất JSON bot</button>
+            </div>
+            <div class="footer-note">Xóa bot sẽ xóa `bots/{botKey}`, `commands/{botKey}`, `manual/{botKey}` và thêm bot vào `ignoredBots` để EA gửi lại cũng không tự tạo lại.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import {
+      getDatabase,
+      ref,
+      onValue,
+      get,
+      set,
+      update,
+      remove,
+      child,
+      push
+    } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+    const firebaseConfig = {
+      apiKey: 'AIzaSyCujF2OSUSxNfEeEWEBe02EoPZUVB5ZVAs',
+      authDomain: 'cua-caro-token.firebaseapp.com',
+      databaseURL: 'https://cua-caro-token-default-rtdb.asia-southeast1.firebasedatabase.app',
+      projectId: 'cua-caro-token',
+      storageBucket: 'cua-caro-token.appspot.com',
+      messagingSenderId: '468029803156',
+      appId: '1:468029803156:web:d6a8a0e1692690b07b0281',
+      measurementId: 'G-VNS2V6YDF1'
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const els = {
+      globalDot: document.getElementById('globalDot'),
+      globalStatus: document.getElementById('globalStatus'),
+      searchInput: document.getElementById('searchInput'),
+      sortSelect: document.getElementById('sortSelect'),
+      filterSelect: document.getElementById('filterSelect'),
+      btnRefresh: document.getElementById('btnRefresh'),
+      btnToday: document.getElementById('btnToday'),
+      btnPrevMonth: document.getElementById('btnPrevMonth'),
+      btnNextMonth: document.getElementById('btnNextMonth'),
+      btnAdminToggle: document.getElementById('btnAdminToggle'),
+      topStats: document.getElementById('topStats'),
+      botList: document.getElementById('botList'),
+      botCount: document.getElementById('botCount'),
+      detailEmpty: document.getElementById('detailEmpty'),
+      detailContent: document.getElementById('detailContent'),
+      detailBotTitle: document.getElementById('detailBotTitle'),
+      detailBotMeta: document.getElementById('detailBotMeta'),
+      detailStateDot: document.getElementById('detailStateDot'),
+      detailStateText: document.getElementById('detailStateText'),
+      detailKpis: document.getElementById('detailKpis'),
+      detailMini: document.getElementById('detailMini'),
+      detailInfoGrid: document.getElementById('detailInfoGrid'),
+      calendarHead: document.getElementById('calendarHead'),
+      calendarBody: document.getElementById('calendarBody'),
+      monthLabel: document.getElementById('monthLabel'),
+      adminPanel: document.getElementById('adminPanel'),
+      adminPin: document.getElementById('adminPin'),
+      btnUnlock: document.getElementById('btnUnlock'),
+      btnLock: document.getElementById('btnLock'),
+      adminContent: document.getElementById('adminContent'),
+      editAlias: document.getElementById('editAlias'),
+      editNote: document.getElementById('editNote'),
+      editStartBalance: document.getElementById('editStartBalance'),
+      editRealProfit: document.getElementById('editRealProfit'),
+      editRealPct: document.getElementById('editRealPct'),
+      editDayTotal: document.getElementById('editDayTotal'),
+      editAction: document.getElementById('editAction'),
+      btnSaveOverride: document.getElementById('btnSaveOverride'),
+      btnClearOverride: document.getElementById('btnClearOverride'),
+      btnHideBot: document.getElementById('btnHideBot'),
+      btnDeleteBot: document.getElementById('btnDeleteBot'),
+      btnExportJson: document.getElementById('btnExportJson'),
+    };
+
+    const state = {
+      botsMap: {},
+      bots: [],
+      selectedBotKey: '',
+      selectedMonth: new Date(),
+      adminOpened: false,
+      adminUnlocked: false,
+      manualMap: {},
+      ignoredMap: {},
+    };
+
+    const weekdayLabels = ['CN', '2', '3', '4', '5', '6', '7'];
+    els.calendarHead.innerHTML = weekdayLabels.map(d => `<div class="calendar-head">${d}</div>`).join('');
+
+    function fmtNum(v, digits = 2) {
+      const n = Number(v || 0);
+      return n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+
+    function fmtSigned(v, digits = 2, pct = false) {
+      const n = Number(v || 0);
+      const sign = n > 0 ? '+' : '';
+      return `${sign}${fmtNum(n, digits)}${pct ? '%' : ''}`;
+    }
+
+    function isLive(item) {
+      const updatedTs = Number(item.updatedTs || item.heartbeatAt || 0);
+      return updatedTs > 0 && (Date.now() - updatedTs) <= 10000;
+    }
+
+    function safe(v, fallback = '-') {
+      return v === undefined || v === null || v === '' ? fallback : v;
+    }
+
+    function mergedBot(botKey, payload) {
+      const live = payload?.live || {};
+      const meta = payload?.meta || {};
+      const manual = state.manualMap[botKey] || {};
+      const overrides = manual.liveOverrides || {};
+      const merged = { ...live, ...overrides };
+      merged.botKey = botKey;
+      merged.alias = manual.alias || '';
+      merged.note = manual.note || '';
+      merged.updatedAt = merged.serverTime || meta.updatedAt || '';
+      merged.updatedTs = merged.updatedTs || merged.heartbeatAt || meta.updatedTs || 0;
+      merged.days = payload?.days || {};
+      merged.meta = meta;
+      merged.ignored = !!state.ignoredMap[botKey];
+      return merged;
+    }
+
+    function colorClassByValue(n) {
+      if (n > 0) return 'good';
+      if (n < 0) return 'bad';
+      return 'muted';
+    }
+
+    function onlineChip(item) {
+      const live = isLive(item);
+      const dot = `<span class="dot ${live ? 'live' : 'dead'}"></span>`;
+      return `${dot}${live ? 'Online' : 'Mất heartbeat'}`;
+    }
+
+    function renderTopStats() {
+      const items = state.bots.filter(b => !b.ignored);
+      const online = items.filter(isLive).length;
+      const totalReal = items.reduce((s, b) => s + Number(b.realProfit || 0), 0);
+      const totalDay = items.reduce((s, b) => s + Number(b.dayTotal || 0), 0);
+      const totalEquity = items.reduce((s, b) => s + Number(b.equity || 0), 0);
+      const cards = [
+        { label: 'Bot đang online', value: `${online}/${items.length}`, cls: online > 0 ? 'good' : 'warn' },
+        { label: 'Tổng equity hiện tại', value: `$${fmtNum(totalEquity)}`, cls: 'muted' },
+        { label: 'Tổng lãi thực', value: `$${fmtSigned(totalReal)}`, cls: colorClassByValue(totalReal) },
+        { label: 'Tổng lãi hôm nay', value: `$${fmtSigned(totalDay)}`, cls: colorClassByValue(totalDay) },
+      ];
+      els.topStats.innerHTML = cards.map(c => `
+        <div class="card">
+          <div class="kpi-label">${c.label}</div>
+          <div class="kpi-value ${c.cls}">${c.value}</div>
+        </div>
+      `).join('');
+    }
+
+    function filteredBots() {
+      const q = els.searchInput.value.trim().toLowerCase();
+      const mode = els.filterSelect.value;
+      let arr = [...state.bots].filter(b => !b.ignored);
+
+      if (q) {
+        arr = arr.filter(b =>
+          String(b.id || '').toLowerCase().includes(q) ||
+          String(b.bot || '').toLowerCase().includes(q) ||
+          String(b.symbol || '').toLowerCase().includes(q) ||
+          String(b.name || '').toLowerCase().includes(q) ||
+          String(b.alias || '').toLowerCase().includes(q)
+        );
+      }
+
+      if (mode === 'live') arr = arr.filter(isLive);
+      if (mode === 'paused') arr = arr.filter(b => !isLive(b) || String(b.state || '').toUpperCase() === 'PAUSED');
+
+      const sort = els.sortSelect.value;
+      if (sort === 'profit') arr.sort((a, b) => Number(b.realProfit || 0) - Number(a.realProfit || 0));
+      else if (sort === 'day') arr.sort((a, b) => Number(b.dayTotal || 0) - Number(a.dayTotal || 0));
+      else arr.sort((a, b) => Number(b.updatedTs || 0) - Number(a.updatedTs || 0));
+      return arr;
+    }
+
+    function renderBotList() {
+      const items = filteredBots();
+      els.botCount.textContent = String(items.length);
+      if (!items.length) {
+        els.botList.innerHTML = '<div class="empty">Không có bot khớp bộ lọc hiện tại.</div>';
+        return;
+      }
+
+      els.botList.innerHTML = items.map(item => {
+        const active = item.botKey === state.selectedBotKey ? 'active' : '';
+        const rp = Number(item.realProfit || 0);
+        const dp = Number(item.dayTotal || 0);
+        return `
+          <div class="bot-card ${active}" data-botkey="${item.botKey}">
+            <div class="row-between">
+              <div class="bot-title">${item.alias || item.bot || 'BOT'}</div>
+              <div class="pill">${onlineChip(item)}</div>
+            </div>
+            <div class="meta-line">ID: <span class="mono">${safe(item.id)}</span> · ${safe(item.symbol)} · ${safe(item.name)}</div>
+            <div class="hr"></div>
+            <div class="info-grid">
+              <div class="info-item"><div class="label">Lãi thực</div><div class="value ${colorClassByValue(rp)}">$${fmtSigned(rp)}</div></div>
+              <div class="info-item"><div class="label">Lãi hôm nay</div><div class="value ${colorClassByValue(dp)}">$${fmtSigned(dp)}</div></div>
+            </div>
+            <div class="hr"></div>
+            <div class="meta-line">${safe(item.status, 'Chưa có trạng thái')} · ${safe(item.reason, 'Chưa có lý do')}</div>
+          </div>
+        `;
+      }).join('');
+
+      Array.from(els.botList.querySelectorAll('.bot-card')).forEach(card => {
+        card.addEventListener('click', () => {
+          state.selectedBotKey = card.dataset.botkey;
+          persistSelectedBot();
+          renderBotList();
+          renderDetail();
+          fillAdminForm();
+        });
+      });
+    }
+
+    function selectedBot() {
+      if (!state.selectedBotKey) return null;
+      return state.bots.find(b => b.botKey === state.selectedBotKey) || null;
+    }
+
+    function persistSelectedBot() {
+      localStorage.setItem('jcfx_selected_bot', state.selectedBotKey || '');
+    }
+
+    function loadSelectedBot() {
+      state.selectedBotKey = localStorage.getItem('jcfx_selected_bot') || '';
+    }
+
+    function renderDetail() {
+      const bot = selectedBot();
+      if (!bot) {
+        els.detailEmpty.classList.remove('hide');
+        els.detailContent.classList.add('hide');
+        els.detailBotTitle.textContent = '-';
+        renderCalendar(null);
+        return;
+      }
+
+      els.detailEmpty.classList.add('hide');
+      els.detailContent.classList.remove('hide');
+
+      const live = isLive(bot);
+      els.detailBotTitle.textContent = bot.alias || bot.bot || '-';
+      els.detailBotMeta.textContent = `ID ${safe(bot.id)} · ${safe(bot.symbol)} · ${safe(bot.name)} · Cập nhật ${safe(bot.updatedAt)}`;
+      els.detailStateDot.className = `dot ${live ? 'live' : 'dead'}`;
+      els.detailStateText.textContent = `${live ? 'ONLINE' : 'MẤT HEARTBEAT'} · ${safe(bot.state, 'UNKNOWN')}`;
+
+      const kpis = [
+        { label: 'Balance', value: `$${fmtNum(bot.balance)}`, cls: 'muted' },
+        { label: 'Equity', value: `$${fmtNum(bot.equity)}`, cls: 'muted' },
+        { label: 'Lãi thực', value: `$${fmtSigned(bot.realProfit)}`, cls: colorClassByValue(Number(bot.realProfit || 0)) },
+        { label: '% lãi thực', value: fmtSigned(bot.realPct, 2, true), cls: colorClassByValue(Number(bot.realPct || 0)) },
+        { label: 'Lãi đang chạy', value: `$${fmtSigned(bot.dayFloating)}`, cls: colorClassByValue(Number(bot.dayFloating || 0)) },
+        { label: 'Tổng ngày', value: `$${fmtSigned(bot.dayTotal)}`, cls: colorClassByValue(Number(bot.dayTotal || 0)) },
+      ];
+
+      els.detailKpis.innerHTML = kpis.map(k => `
+        <div class="card">
+          <div class="kpi-label">${k.label}</div>
+          <div class="kpi-value ${k.cls}">${k.value}</div>
+        </div>
+      `).join('');
+
+      const mini = [
+        ['DD hiện tại', `${fmtNum(bot.dd)}%`],
+        ['Max DD ngày', `${fmtNum(bot.dayMaxDD)}%`],
+        ['Worst EDD', `$${fmtSigned(bot.dayWorstEDD)}`],
+        ['TP ATR', `$${fmtNum(bot.tpUSD)}`],
+        ['BUY / SELL mở', `${fmtNum(bot.buyOpen,0)} / ${fmtNum(bot.sellOpen,0)}`],
+        ['Pairs mở', fmtNum(bot.pairOpen,0)],
+        ['Lots mở', `${fmtNum(bot.buyLotsOpen)} / ${fmtNum(bot.sellLotsOpen)}`],
+        ['Day orders', fmtNum(bot.dayOrders,0)],
+      ];
+      els.detailMini.innerHTML = mini.map(([label, value]) => `
+        <div class="info-item"><div class="label">${label}</div><div class="value">${value}</div></div>
+      `).join('');
+
+      const info = [
+        ['Trend', `${safe(bot.trend)} | BuyScore ${fmtNum(bot.buyScore,0)} | SellScore ${fmtNum(bot.sellScore,0)}`],
+        ['M1 / M5 / M15', `${fmtNum(bot.m1,0)} / ${fmtNum(bot.m5,0)} / ${fmtNum(bot.m15,0)}`],
+        ['RSI M1 / ADX M1', `${fmtNum(bot.rsiM1)} / ${fmtNum(bot.adxM1)}`],
+        ['RSI M5 / ADX M5', `${fmtNum(bot.rsiM5)} / ${fmtNum(bot.adxM5)}`],
+        ['Spread / ATR', `${fmtNum(bot.spread,1)} / ${fmtNum(bot.atrPts,1)} pts`],
+        ['Hedge ratio', `${fmtNum(Number(bot.hedgeRatio || 0) * 100)}%`],
+        ['State / Reason', `${safe(bot.state)} · ${safe(bot.reason)}`],
+        ['Status / Action', `${safe(bot.status)} · ${safe(bot.action)}`],
+        ['Auto / Cooldown / Target', `${safe(bot.autoTrade)} · ${safe(bot.cooldown)} · ${safe(bot.targetReached)}`],
+        ['Day Buy / Sell / Lots / Volume', `${fmtNum(bot.dayBuy,0)} / ${fmtNum(bot.daySell,0)} / ${fmtNum(bot.dayLots)} / ${fmtNum(bot.dayVolume)}`],
+        ['Free margin / Margin / Margin level', `$${fmtNum(bot.freeMargin)} / $${fmtNum(bot.margin)} / ${fmtNum(bot.marginLevel)}%`],
+        ['Ghi chú admin', safe(bot.note)],
+      ];
+      els.detailInfoGrid.innerHTML = info.map(([label, value]) => `
+        <div class="info-item"><div class="label">${label}</div><div class="value">${value}</div></div>
+      `).join('');
+
+      renderCalendar(bot);
+    }
+
+    function monthName(date) {
+      return new Intl.DateTimeFormat('vi-VN', { month: 'long', year: 'numeric' }).format(date);
+    }
+
+    function ymd(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function renderCalendar(bot) {
+      els.monthLabel.textContent = monthName(state.selectedMonth);
+      const first = new Date(state.selectedMonth.getFullYear(), state.selectedMonth.getMonth(), 1);
+      const startDay = first.getDay();
+      const last = new Date(state.selectedMonth.getFullYear(), state.selectedMonth.getMonth() + 1, 0);
+      const totalDays = last.getDate();
+      const cells = [];
+      const daysMap = bot?.days || {};
+      const nowKey = ymd(new Date());
+
+      for (let i = 0; i < startDay; i++) {
+        cells.push('<div class="day-card muted-day"></div>');
+      }
+
+      for (let d = 1; d <= totalDays; d++) {
+        const cur = new Date(state.selectedMonth.getFullYear(), state.selectedMonth.getMonth(), d);
+        const key = ymd(cur);
+        const item = daysMap[key] || null;
+        const weekend = cur.getDay() === 0 || cur.getDay() === 6;
+        const cls = [
+          'day-card',
+          weekend ? 'weekend' : '',
+          key === nowKey ? 'live-day' : ''
+        ].join(' ');
+
+        const total = Number(item?.dayTotal || 0);
+        const dayPct = Number(item?.dayPct || 0);
+        const status = item?.status || '';
+        const orders = Number(item?.dayOrders || 0);
+        cells.push(`
+          <div class="${cls}">
+            <div class="day-top"><span>${d}</span><span>${item ? safe(item.state, '') : ''}</span></div>
+            <div class="day-profit ${colorClassByValue(total)}">${item ? '$' + fmtSigned(total) : '-'}</div>
+            <div class="small">${item ? fmtSigned(dayPct, 2, true) : ''}</div>
+            <div class="small">${item ? `Orders ${orders}` : ''}</div>
+            <div class="small">${status}</div>
+          </div>
+        `);
+      }
+      els.calendarBody.innerHTML = cells.join('');
+    }
+
+    function fillAdminForm() {
+      const bot = selectedBot();
+      const manual = bot ? (state.manualMap[bot.botKey] || {}) : {};
+      const lo = manual.liveOverrides || {};
+      els.editAlias.value = manual.alias || '';
+      els.editNote.value = manual.note || '';
+      els.editStartBalance.value = lo.dayStartBalance ?? '';
+      els.editRealProfit.value = lo.realProfit ?? '';
+      els.editRealPct.value = lo.realPct ?? '';
+      els.editDayTotal.value = lo.dayTotal ?? '';
+      els.editAction.value = lo.action || '';
+    }
+
+    async function saveOverride() {
+      const bot = selectedBot();
+      if (!bot) return alert('Chưa chọn bot.');
+      if (!state.adminUnlocked) return alert('Chưa mở khóa admin.');
+
+      const liveOverrides = {};
+      if (els.editStartBalance.value !== '') liveOverrides.dayStartBalance = Number(els.editStartBalance.value);
+      if (els.editRealProfit.value !== '') liveOverrides.realProfit = Number(els.editRealProfit.value);
+      if (els.editRealPct.value !== '') liveOverrides.realPct = Number(els.editRealPct.value);
+      if (els.editDayTotal.value !== '') liveOverrides.dayTotal = Number(els.editDayTotal.value);
+      if (els.editAction.value.trim()) liveOverrides.action = els.editAction.value.trim();
+
+      await update(ref(db, `manual/${bot.botKey}`), {
+        alias: els.editAlias.value.trim(),
+        note: els.editNote.value.trim(),
+        liveOverrides,
+        updatedAt: new Date().toISOString(),
+      });
+      alert('Đã lưu override lên Firebase.');
+    }
+
+    async function clearOverride() {
+      const bot = selectedBot();
+      if (!bot) return alert('Chưa chọn bot.');
+      if (!state.adminUnlocked) return alert('Chưa mở khóa admin.');
+      await remove(ref(db, `manual/${bot.botKey}`));
+      alert('Đã xóa override.');
+    }
+
+    async function hideBot() {
+      const bot = selectedBot();
+      if (!bot) return alert('Chưa chọn bot.');
+      if (!state.adminUnlocked) return alert('Chưa mở khóa admin.');
+      await set(ref(db, `ignoredBots/${bot.botKey}`), true);
+      alert('Đã ẩn bot. Bridge sẽ bỏ qua heartbeat mới của bot này.');
+    }
+
+    async function deleteBot() {
+      const bot = selectedBot();
+      if (!bot) return alert('Chưa chọn bot.');
+      if (!state.adminUnlocked) return alert('Chưa mở khóa admin.');
+      const ok = confirm(`Xóa bot ${bot.alias || bot.bot} khỏi Firebase?`);
+      if (!ok) return;
+      await Promise.all([
+        remove(ref(db, `bots/${bot.botKey}`)),
+        remove(ref(db, `commands/${bot.botKey}`)),
+        remove(ref(db, `manual/${bot.botKey}`)),
+        set(ref(db, `ignoredBots/${bot.botKey}`), true)
+      ]);
+      state.selectedBotKey = '';
+      persistSelectedBot();
+      alert('Đã xóa bot và chặn tạo lại.');
+    }
+
+    async function exportBotJson() {
+      const bot = selectedBot();
+      if (!bot) return alert('Chưa chọn bot.');
+      const snap = await get(ref(db, `bots/${bot.botKey}`));
+      const blob = new Blob([JSON.stringify(snap.val() || {}, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${bot.botKey}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    async function queueCommand(cmd) {
+      const bot = selectedBot();
+      if (!bot) return alert('Chưa chọn bot.');
+      const nonceRef = push(ref(db, `commands/${bot.botKey}`));
+      await set(nonceRef, {
+        cmd,
+        status: 'queued',
+        createdAt: new Date().toISOString(),
+      });
+      alert(`Đã ghi lệnh ${cmd} vào Firebase.`);
+    }
+
+    function refreshSelectionIfMissing() {
+      const items = filteredBots();
+      if (!state.selectedBotKey && items.length) {
+        state.selectedBotKey = items[0].botKey;
+        persistSelectedBot();
+      }
+      if (state.selectedBotKey && !state.bots.some(b => b.botKey === state.selectedBotKey && !b.ignored)) {
+        state.selectedBotKey = items[0]?.botKey || '';
+        persistSelectedBot();
+      }
+    }
+
+    function bindEvents() {
+      els.searchInput.addEventListener('input', () => { renderBotList(); refreshSelectionIfMissing(); renderDetail(); });
+      els.sortSelect.addEventListener('change', () => { renderBotList(); refreshSelectionIfMissing(); renderDetail(); });
+      els.filterSelect.addEventListener('change', () => { renderBotList(); refreshSelectionIfMissing(); renderDetail(); });
+      els.btnRefresh.addEventListener('click', () => { renderTopStats(); renderBotList(); renderDetail(); fillAdminForm(); });
+      els.btnToday.addEventListener('click', () => { state.selectedMonth = new Date(); renderDetail(); });
+      els.btnPrevMonth.addEventListener('click', () => { state.selectedMonth = new Date(state.selectedMonth.getFullYear(), state.selectedMonth.getMonth() - 1, 1); renderDetail(); });
+      els.btnNextMonth.addEventListener('click', () => { state.selectedMonth = new Date(state.selectedMonth.getFullYear(), state.selectedMonth.getMonth() + 1, 1); renderDetail(); });
+      els.btnAdminToggle.addEventListener('click', () => {
+        state.adminOpened = !state.adminOpened;
+        els.adminPanel.classList.toggle('hide', !state.adminOpened);
+      });
+      els.btnUnlock.addEventListener('click', () => {
+        if (els.adminPin.value === '07072000') {
+          state.adminUnlocked = true;
+          els.adminContent.classList.remove('hide');
+          alert('Admin đã mở khóa.');
+        } else {
+          alert('PIN admin sai.');
+        }
+      });
+      els.btnLock.addEventListener('click', () => {
+        state.adminUnlocked = false;
+        els.adminContent.classList.add('hide');
+        els.adminPin.value = '';
+      });
+      els.btnSaveOverride.addEventListener('click', saveOverride);
+      els.btnClearOverride.addEventListener('click', clearOverride);
+      els.btnHideBot.addEventListener('click', hideBot);
+      els.btnDeleteBot.addEventListener('click', deleteBot);
+      els.btnExportJson.addEventListener('click', exportBotJson);
+      Array.from(document.querySelectorAll('[data-cmd]')).forEach(btn => {
+        btn.addEventListener('click', () => queueCommand(btn.dataset.cmd));
+      });
+    }
+
+    function updateGlobalStatus() {
+      const total = state.bots.filter(b => !b.ignored).length;
+      const online = state.bots.filter(b => !b.ignored && isLive(b)).length;
+      const ok = total > 0 || Object.keys(state.botsMap).length >= 0;
+      els.globalDot.className = `dot ${online > 0 ? 'live' : 'dead'}`;
+      els.globalStatus.textContent = ok
+        ? `Firebase OK · ${online}/${total} bot online`
+        : 'Chưa có dữ liệu';
+    }
+
+    function rebuildBots() {
+      state.bots = Object.entries(state.botsMap).map(([botKey, payload]) => mergedBot(botKey, payload));
+      refreshSelectionIfMissing();
+      renderTopStats();
+      renderBotList();
+      renderDetail();
+      fillAdminForm();
+      updateGlobalStatus();
+    }
+
+    function watchFirebase() {
+      onValue(ref(db, 'manual'), snap => {
+        state.manualMap = snap.val() || {};
+        rebuildBots();
+      });
+      onValue(ref(db, 'ignoredBots'), snap => {
+        state.ignoredMap = snap.val() || {};
+        rebuildBots();
+      });
+      onValue(ref(db, 'bots'), snap => {
+        state.botsMap = snap.val() || {};
+        rebuildBots();
+      }, err => {
+        els.globalDot.className = 'dot dead';
+        els.globalStatus.textContent = `Lỗi Firebase: ${err.message}`;
+      });
+    }
+
+    loadSelectedBot();
+    bindEvents();
+    watchFirebase();
+  </script>
+</body>
+</html>
